@@ -1,0 +1,34 @@
+name: Windows x64
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y }
+          ./build.ps1
+      - name: Install, launch and uninstall
+        shell: pwsh
+        run: |
+          $root = "$env:LOCALAPPDATA\Programs\Thanks Card Maker"
+          $p = Start-Process .\ThanksCardMaker_v0.1.0_Setup.exe -ArgumentList '/S' -PassThru -Wait
+          if ($p.ExitCode -or !(Test-Path "$root\ThanksCardMaker.exe")) { throw 'Install failed' }
+          $app = Start-Process "$root\ThanksCardMaker.exe" -PassThru
+          Start-Sleep 6
+          $app.Refresh()
+          if ($app.HasExited -or !$app.Responding -or $app.MainWindowTitle -notlike 'Thanks Card Maker*') { throw 'Launch failed' }
+          $app.CloseMainWindow()
+          if (!$app.WaitForExit(10000)) { throw 'Close failed' }
+          $u = Start-Process "$root\Uninstall.exe" -ArgumentList '/S' -PassThru -Wait
+          Start-Sleep 4
+          if ($u.ExitCode -or (Test-Path "$root\ThanksCardMaker.exe")) { throw 'Uninstall failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ThanksCardMaker-v0.1.0
+          path: ThanksCardMaker_v0.1.0_Setup.exe
+          if-no-files-found: error
