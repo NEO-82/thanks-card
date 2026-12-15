@@ -45,7 +45,7 @@ partial class Maker:Form {
         canvas.Invalidate();status.Text="";
     }
     void SelectDesign(int i){
-        card.D=designs[i];card.Reset();
+        card.ClearLayouts();card.D=designs[i];card.Reset();
         for(int j=0;j<thumbs.Count;j++){
             thumbs[j].BackColor=j==i?green:Color.White;
             thumbs[j].ForeColor=j==i?Color.White:green;
@@ -128,7 +128,7 @@ partial class Maker:Form {
     }
     void ClearCard(){
         groom.Clear();bride.Clear();date.Clear();message.Text=Card.Default;
-        if(card.Photo!=null)card.Photo.Dispose();card.Photo=null;original=null;card.Reset();Sync();
+        if(card.Photo!=null)card.Photo.Dispose();card.Photo=null;original=null;card.ClearLayouts();card.Reset();Sync();
     }
     void Choose(){
         using(var dlg=new OpenFileDialog{Filter="사진 파일|*.jpg;*.jpeg;*.png",RestoreDirectory=true})

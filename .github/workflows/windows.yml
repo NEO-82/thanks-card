@@ -35,3 +35,20 @@ jobs:
           name: ThanksCardMaker-v0.1.0
           path: ThanksCardMaker_v0.1.0_Setup.exe
           if-no-files-found: error
+  release:
+    if: github.ref == 'refs/tags/v0.1.0'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: ThanksCardMaker-v0.1.0
+      - name: Publish tested Windows installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file=ThanksCardMaker_v0.1.0_Setup.exe
+          sha256sum "$file" > SHA256SUMS.txt
+          gh release create v0.1.0 "$file" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --verify-tag --title "Thanks Card Maker v0.1.0" --notes "Windows 10/11 x64용 오프라인 웨딩 감사카드 편집기입니다. 설치 파일은 코드 서명되지 않았습니다. 사용 방법은 README를 참고하세요."

@@ -173,16 +173,19 @@ class Card {
             }
         }
     }
-    // Fit once in card coordinates, independent of preview scale.
-    void Text(Graphics g,string value,int y,int size,int height,Color color,bool heading=false,bool center=false){
-        if(string.IsNullOrWhiteSpace(value))return;
-        var family=D.Sans?sans:serif;
-        using(var fmt=new StringFormat(StringFormat.GenericTypographic))
-        using(var b=new SolidBrush(color)){
-            fmt.Alignment=D.Left&&!center?StringAlignment.Near:StringAlignment.Center;
-            fmt.LineAlignment=StringAlignment.Center;
-            fmt.FormatFlags|=StringFormatFlags.NoWrap;
-            string[] lines=value.Replace("\r","").Split('\n');
+    // Layout is cached per text block. Never measure at thumbnail or screen scale.
+    class Layout {
+        public string Value;
+        public string[] Lines;
+        public Design Design;
+        public int Size;
+    }
+    Dictionary<int,Layout> layouts=new Dictionary<int,Layout>();
+    Layout FitText(string value,int size,int height,FontFamily family,StringFormat fmt){
+        using(var surface=new Bitmap(1,1))
+        using(var measure=Graphics.FromImage(surface)){
+            measure.TextRenderingHint=TextRenderingHint.AntiAlias;
+            var lines=value.Replace("\r","").Split('\n');
             if(height==345){
                 var wrapped=new List<string>();
                 using(var normal=new Font(family,size,FontStyle.Regular,GraphicsUnit.Pixel)){
@@ -191,7 +194,7 @@ class Card {
                         var chars=System.Globalization.StringInfo.GetTextElementEnumerator(line);
                         while(chars.MoveNext()){
                             string c=chars.GetTextElement();
-                            if(g.MeasureString(row+c,normal,2000,fmt).Width>896){
+                            if(measure.MeasureString(row+c,normal,2000,fmt).Width>896){
                                 wrapped.Add(row);row="";
                             }
                             row+=c;
@@ -201,15 +204,32 @@ class Card {
                 }
                 lines=wrapped.ToArray();
             }
-            for(int s=size;s>=1;s--){
-                using(var font=new Font(family,s,FontStyle.Regular,GraphicsUnit.Pixel)){
-                    float step=s*1.52f;
-                    if(lines.Length>1 && step*lines.Length>height)continue;
-                    if(lines.Any(l=>g.MeasureString(l,font,30000,fmt).Width>896))continue;
-                    for(int i=0;i<lines.Length;i++)
-                        g.DrawString(lines[i],font,b,new PointF(D.Left&&!center?92:540,y+(i-(lines.Length-1)/2f)*step),fmt);
-                    return;
-                }
+            int s=size;
+            for(;s>1;s--){
+                if(lines.Length>1&&s*1.52f*lines.Length>height)continue;
+                using(var font=new Font(family,s,FontStyle.Regular,GraphicsUnit.Pixel))
+                    if(lines.All(l=>measure.MeasureString(l,font,30000,fmt).Width<=896))break;
+            }
+            return new Layout{Value=value,Lines=lines,Size=s,Design=D};
+        }
+    }
+    public void ClearLayouts(){layouts.Clear();}
+    void Text(Graphics g,string value,int y,int size,int height,Color color,bool center=false){
+        if(string.IsNullOrWhiteSpace(value))return;
+        var family=D.Sans?sans:serif;
+        using(var fmt=new StringFormat(StringFormat.GenericTypographic))
+        using(var b=new SolidBrush(color)){
+            fmt.Alignment=D.Left&&!center?StringAlignment.Near:StringAlignment.Center;
+            fmt.LineAlignment=StringAlignment.Center;
+            fmt.FormatFlags|=StringFormatFlags.NoWrap;
+            Layout layout;
+            if(!layouts.TryGetValue(y,out layout)||layout.Design!=D||layout.Value!=value)
+                layouts[y]=layout=FitText(value,size,height,family,fmt);
+            using(var font=new Font(family,layout.Size,FontStyle.Regular,GraphicsUnit.Pixel)){
+                float step=layout.Size*1.52f;
+                for(int i=0;i<layout.Lines.Length;i++)
+                    g.DrawString(layout.Lines[i],font,b,new PointF(D.Left&&!center?92:540,
+                        y+(i-(layout.Lines.Length-1)/2f)*step),fmt);
             }
         }
     }
@@ -237,13 +257,13 @@ class Card {
                     using(var pen=new Pen(Color.White,4)){
                         g.DrawEllipse(pen,481,mid-86,77,77);g.DrawEllipse(pen,522,mid-86,77,77);
                     }
-                    Text(g,"사진을 불러오세요",mid+64,39,80,Color.White,false,true);
+                    Text(g,"사진을 불러오세요",mid+64,39,80,Color.White,true);
                 }
                 g.Restore(state);
                 if(D.Frame=="line"||D.Frame=="arch"||D.Frame=="oval")
                     using(var pen=new Pen(D.Accent,5))g.DrawPath(pen,path);
             }
-            Text(g,D.Title,D.Head[0],D.Head[1],240,D.Accent,true);
+            Text(g,D.Title,D.Head[0],D.Head[1],240,D.Accent);
             Text(g,Message,D.Body[0],D.Body[1],345,D.Ink);
             Text(g,"신랑 "+Groom+"  ·  신부 "+Bride,D.Sign[0],D.Sign[1],90,D.Ink);
             Text(g,Date,D.Date,34,60,D.Accent);
