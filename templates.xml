@@ -1,0 +1,12 @@
+<cards>
+ <card name="클래식 화이트" paper="FFFFFF" ink="373730" accent="98825C" photo="74 338 932 968" frame="line" title="Thank You" head="181 132" body="1540 43" sign="1770 51" date="294" font="serif" ornament="diamond"/>
+ <card name="럭셔리 골드" paper="172F2D" ink="FFF4DF" accent="DCBB7F" photo="130 148 820 946" frame="arch" title="With Gratitude" head="1203 102" body="1460 41" sign="1700 50" date="1798" font="serif" ornament="double"/>
+ <card name="소프트 아이보리" paper="FFFAED" ink="624E40" accent="AA8055" photo="94 362 892 892" frame="oval" title="With love" head="164 124" body="1502 44" sign="1740 55" date="275" font="serif" ornament="leaf"/>
+ <card name="모던 미니멀" paper="F4F5F3" ink="1B292A" accent="416663" photo="90 506 900 926" frame="plain" title="THANK YOU." head="177 135" body="1650 43" sign="319 54" date="408" font="sans" align="left" ornament="bar"/>
+ <card name="로맨틱 핑크" paper="FBE9EA" ink="743F50" accent="B5506C" photo="84 128 912 1050" frame="round" title="Forever yours" head="1291 98" body="1532 41" sign="1745 49" date="1828" font="serif" ornament="heart"/>
+ <card name="내추럴 베이지" paper="EBE0CF" ink="483D32" accent="69734F" photo="145 255 790 978" frame="arch" title="Our beginning" head="130 90" body="1576 42" sign="1337 51" date="1810" font="sans" ornament="leaf"/>
+ <card name="블랙 앤 화이트" paper="111111" ink="FFFFFF" accent="DFDFDF" photo="50 293 980 1102" frame="plain" title="T H A N K S" head="124 92" body="1603 40" sign="1811 48" date="221" font="sans" ornament="corners"/>
+ <card name="빈티지 필름" paper="F5EDDC" ink="403027" accent="94593D" photo="112 142 856 976" frame="film" title="A day to remember" head="1250 82" body="1524 40" sign="1769 49" date="1342" font="serif" ornament="film"/>
+ <card name="플로럴 웨딩" paper="F4F7EE" ink="374A3D" accent="7B885D" photo="120 351 840 953" frame="round" title="In Bloom" head="164 118" body="1533 42" sign="1756 52" date="270" font="serif" ornament="flowers"/>
+ <card name="프리미엄 매거진" paper="F9F6F1" ink="231F21" accent="922E31" photo="78 384 924 1008" frame="plain" title="AMOUR" head="170 192" body="1675 41" sign="1498 54" date="313" font="serif" align="left" ornament="issue"/>
+</cards>
