@@ -6,6 +6,7 @@ using System.Drawing.Text;
 using System.IO;
 using System.Xml;
 using System.Linq;
+using System.Collections.Generic;
 
 class Design {
     public string Name, Frame, Title, Deco;
@@ -154,11 +155,29 @@ class Card {
             fmt.LineAlignment=StringAlignment.Center;
             fmt.FormatFlags|=StringFormatFlags.NoWrap;
             string[] lines=value.Replace("\r","").Split('\n');
+            if(height==345){
+                var wrapped=new List<string>();
+                using(var normal=new Font(family,size,FontStyle.Regular,GraphicsUnit.Pixel)){
+                    foreach(string line in lines){
+                        string row="";
+                        var chars=System.Globalization.StringInfo.GetTextElementEnumerator(line);
+                        while(chars.MoveNext()){
+                            string c=chars.GetTextElement();
+                            if(g.MeasureString(row+c,normal,2000,fmt).Width>896){
+                                wrapped.Add(row);row="";
+                            }
+                            row+=c;
+                        }
+                        wrapped.Add(row);
+                    }
+                }
+                lines=wrapped.ToArray();
+            }
             for(int s=size;s>=1;s--){
                 using(var font=new Font(family,s,FontStyle.Regular,GraphicsUnit.Pixel)){
                     float step=s*1.52f;
                     if(lines.Length>1 && step*lines.Length>height)continue;
-                    if(lines.Any(l=>g.MeasureString(l,font,int.MaxValue/100,fmt).Width>896))continue;
+                    if(lines.Any(l=>g.MeasureString(l,font,30000,fmt).Width>896))continue;
                     for(int i=0;i<lines.Length;i++)
                         g.DrawString(lines[i],font,b,new PointF(D.Left&&!center?92:540,y+(i-(lines.Length-1)/2f)*step),fmt);
                     return;
@@ -202,17 +221,47 @@ class Card {
             Text(g,Date,D.Date,34,60,D.Accent);
         } finally {g.Restore(initial);}
     }
+    // LittleCMS built-in sRGB profile, generated with Pillow ImageCms.
+    static readonly byte[] profile=Convert.FromBase64String("AAACTGxjbXMEQAAAbW50clJHQiBYWVogB+oADAAPAAcAIwAQYWNzcEFQUEwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPbWAAEAAAAA0y1sY21zAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALZGVzYwAAAQgAAAA2Y3BydAAAAUAAAABMd3RwdAAAAYwAAAAUY2hhZAAAAaAAAAAsclhZWgAAAcwAAAAUYlhZWgAAAeAAAAAUZ1hZWgAAAfQAAAAUclRSQwAAAggAAAAgZ1RSQwAAAggAAAAgYlRSQwAAAggAAAAgY2hybQAAAigAAAAkbWx1YwAAAAAAAAABAAAADGVuVVMAAAAaAAAAHABzAFIARwBCACAAYgB1AGkAbAB0AC0AaQBuAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAADAAAAAcAE4AbwAgAGMAbwBwAHkAcgBpAGcAaAB0ACwAIAB1AHMAZQAgAGYAcgBlAGUAbAB5WFlaIAAAAAAAAPbWAAEAAAAA0y1zZjMyAAAAAAABDEIAAAXe///zJQAAB5MAAP2Q///7of///aIAAAPcAADAblhZWiAAAAAAAABvoAAAOPUAAAOQWFlaIAAAAAAAACSfAAAPhAAAtsNYWVogAAAAAAAAYpcAALeHAAAY2XBhcmEAAAAAAAMAAAACZmYAAPKnAAANWQAAE9AAAApbY2hybQAAAAAAAwAAAACj1wAAVHsAAEzNAACZmgAAJmYAAA9c");
+    static void WriteColorTagged(Bitmap b,string path,bool jpg){
+        using(var raw=new MemoryStream()){
+            if(jpg){
+                using(var ep=new EncoderParameters(1)){
+                    ep.Param[0]=new EncoderParameter(Encoder.Quality,90L);
+                    b.Save(raw,ImageCodecInfo.GetImageEncoders().First(c=>c.MimeType=="image/jpeg"),ep);
+                }
+            }else b.Save(raw,ImageFormat.Png);
+            using(var dst=new FileStream(path,FileMode.CreateNew)){
+                int pos=jpg?2:33;
+                var data=raw.GetBuffer();
+                dst.Write(data,0,pos);
+                if(jpg){
+                    int len=profile.Length+16;
+                    byte[] header={255,226,(byte)(len>>8),(byte)len,73,67,67,95,80,82,79,70,73,76,69,0,1,1};
+                    dst.Write(header,0,header.Length);
+                    dst.Write(profile,0,profile.Length);
+                }else{
+                    // Insert sRGB intent 0 just after IHDR unless encoder already tagged it.
+                    byte[] chunk={0,0,0,1,115,82,71,66,0,174,206,28,233};
+                    bool tagged=false;
+                    for(int j=pos;j+12<=raw.Length;){
+                        string name=System.Text.Encoding.ASCII.GetString(data,j+4,4);
+                        if(name=="IDAT")break;
+                        if(name=="sRGB"||name=="iCCP")tagged=true;
+                        j+=12+(data[j]<<24)+(data[j+1]<<16)+(data[j+2]<<8)+data[j+3];
+                    }
+                    if(!tagged)dst.Write(chunk,0,chunk.Length);
+                }
+                dst.Write(data,pos,(int)raw.Length-pos);
+            }
+        }
+    }
     public void Export(string path,bool jpg,bool replace){
         string tmp=Path.Combine(Path.GetDirectoryName(path),Guid.NewGuid()+".tmp");
         try{
             using(var b=new Bitmap(1080,1920,PixelFormat.Format24bppRgb)){
                 using(var g=Graphics.FromImage(b))Draw(g,1080);
-                if(jpg){
-                    using(var ep=new EncoderParameters(1)){
-                        ep.Param[0]=new EncoderParameter(Encoder.Quality,90L);
-                        b.Save(tmp,ImageCodecInfo.GetImageEncoders().First(c=>c.MimeType=="image/jpeg"),ep);
-                    }
-                }else b.Save(tmp,ImageFormat.Png);
+                WriteColorTagged(b,tmp,jpg);
             }
             if(replace)File.Replace(tmp,path,null);else File.Move(tmp,path);
         }finally{if(File.Exists(tmp))File.Delete(tmp);}

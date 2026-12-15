@@ -7,11 +7,14 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - shell: pwsh
         run: |
           if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y }
-          ./build.ps1
+          if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { Write-Host "::error::Missing NSIS"; exit 1 }
+      - name: Compile, test and package
+        shell: pwsh
+        run: ./build.ps1
       - name: Install, launch and uninstall
         shell: pwsh
         run: |
@@ -27,7 +30,7 @@ jobs:
           $u = Start-Process "$root\Uninstall.exe" -ArgumentList '/S' -PassThru -Wait
           Start-Sleep 4
           if ($u.ExitCode -or (Test-Path "$root\ThanksCardMaker.exe")) { throw 'Uninstall failed' }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ThanksCardMaker-v0.1.0
           path: ThanksCardMaker_v0.1.0_Setup.exe
