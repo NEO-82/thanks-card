@@ -62,14 +62,41 @@ class Card {
         X=Math.Max(-w,Math.Min(w,X*Zoom/old+dx));
         Y=Math.Max(-h,Math.Min(h,Y*Zoom/old+dy));
     }
+    // Some GDI+ implementations omit APP1 properties on stream loads.
+    static int JpegOrientation(Stream stream){
+        try{
+            stream.Position=0;
+            if(stream.ReadByte()!=255||stream.ReadByte()!=216)return 1;
+            while(stream.ReadByte()==255){
+                int marker=stream.ReadByte();
+                while(marker==255)marker=stream.ReadByte();
+                if(marker<0||marker==218||marker==217)return 1;
+                int size=stream.ReadByte()*256+stream.ReadByte()-2;
+                if(size<0)return 1;
+                if(marker!=225||size<20){stream.Seek(size,SeekOrigin.Current);continue;}
+                var data=new byte[size];
+                if(stream.Read(data,0,size)!=size)return 1;
+                if(System.Text.Encoding.ASCII.GetString(data,0,6)!="Exif\0\0")continue;
+                bool le=data[6]==73;
+                Func<int,int> word=i=>le?data[i]+256*data[i+1]:256*data[i]+data[i+1];
+                if(word(8)!=42||word(le?12:10)!=0)return 1;
+                int dir=6+word(le?10:12);
+                if(dir+2>size)return 1;
+                int n=word(dir);
+                for(int i=dir+2;n-->0&&i+12<=size;i+=12)
+                    if(word(i)==274&&word(i+2)==3)return word(i+8);
+            }
+            return 1;
+        }finally{stream.Position=0;}
+    }
     public static Bitmap Read(string path){
-        using(var stream=File.OpenRead(path))
+        using(var stream=File.OpenRead(path)){
+        int orientation=JpegOrientation(stream);
         using(var src=Image.FromStream(stream,true,true)){
             if(src.RawFormat.Guid!=ImageFormat.Jpeg.Guid && src.RawFormat.Guid!=ImageFormat.Png.Guid)
                 throw new InvalidDataException();
             if((long)src.Width*src.Height>120000000)throw new InvalidDataException();
-            int orientation=1;
-            if(src.PropertyIdList.Contains(274)){
+            if(orientation==1&&src.PropertyIdList.Contains(274)){
                 byte[] v=src.GetPropertyItem(274).Value;
                 if(v.Length>=2)orientation=Math.Max(v[0],v[1]);
             }
@@ -84,6 +111,7 @@ class Card {
                     b.RotateFlip((RotateFlipType)new int[]{0,0,4,2,6,5,1,7,3}[orientation]);
                 return b;
             }catch{b.Dispose();throw;}
+        }
         }
     }
     GraphicsPath Outline(){

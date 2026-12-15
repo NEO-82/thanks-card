@@ -23,6 +23,19 @@ partial class Maker {
                 img.Save(p,p==a?ImageFormat.Jpeg:ImageFormat.Png);
             }
         }
+        // APP1 Exif little-endian IFD with orientation 6 (90 degrees clockwise).
+        string rotated=Path.Combine(folder,"회전.jpg");
+        using(var tiny=new Bitmap(120,80))
+        using(var bytes=new MemoryStream()){
+            tiny.Save(bytes,ImageFormat.Jpeg);
+            byte[] exif={255,225,0,34,69,120,105,102,0,0,73,73,42,0,8,0,0,0,1,0,18,1,3,0,1,0,0,0,6,0,0,0,0,0,0,0};
+            using(var file=File.Create(rotated)){
+                file.Write(bytes.GetBuffer(),0,2);
+                file.Write(exif,0,exif.Length);
+                file.Write(bytes.GetBuffer(),2,(int)bytes.Length-2);
+            }
+        }
+        using(var image=Card.Read(rotated))Check(image.Width==80&&image.Height==120,"EXIF orientation");
         string bad=Path.Combine(folder,"bad.jpg");File.WriteAllText(bad,"x");
         bool rejected=false;try{using(Card.Read(bad)){} }catch{rejected=true;}Check(rejected,"bad image");
         for(int i=0;i<30;i++){

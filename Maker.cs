@@ -92,7 +92,7 @@ partial class Maker:Form {
         fields.Controls.Add(ActionButton("감사카드 저장  ·  JPG",()=>SaveCard(true),258,true));
         status.Size=new Size(U(258),U(70));fields.Controls.Add(status);
         var bottom=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=U(53),Padding=new Padding(U(5)),BackColor=Color.WhiteSmoke,AutoScroll=true,WrapContents=false};
-        bottom.Controls.Add(ActionButton("새 카드 만들기",()=>{if(Confirm("현재 입력을 지우고 새 카드를 만드시겠습니까?"))ClearCard();},136));
+        bottom.Controls.Add(ActionButton("새 카드 만들기",()=>{if(!loading&&Confirm("현재 입력을 지우고 새 카드를 만드시겠습니까?"))ClearCard();},136));
         bottom.Controls.Add(ActionButton("JPG 저장",()=>SaveCard(true),108,true));
         bottom.Controls.Add(ActionButton("PNG 저장",()=>SaveCard(false),108));
         bottom.Controls.Add(ActionButton("저장 폴더 열기",()=>{try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder){UseShellExecute=true});}catch{Warn("저장 폴더를 열 수 없습니다.");}},140));
@@ -177,10 +177,13 @@ partial class Maker:Form {
         }catch(InvalidOperationException){Warn("원본 사진 보호를 위해 다른 저장 위치를 선택해 주세요.");}
         catch{Warn("저장하지 못했습니다. 폴더 권한, 파일 사용 여부와 디스크 공간을 확인해 주세요.");}
     }
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool SetProcessDPIAware();
     [STAThread]
     static int Main(string[] args){
         try{
             Directory.SetCurrentDirectory(AppDomain.CurrentDomain.BaseDirectory);
+            if(Card.Windows)SetProcessDPIAware();
             Application.EnableVisualStyles();Card.Init();
             using(var app=new Maker()){
                 if(args.Length==2&&args[0]=="--test")app.Test(args[1]);
