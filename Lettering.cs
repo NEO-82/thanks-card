@@ -103,7 +103,7 @@ partial class Card {
     }
     // Measure at fixed design scale. Store the actual outlines so screen DPI cannot affect wrapping.
     static GraphicsPath OutlineLine(string line,LetterStyle style,Graphics measure){
-        var path=new GraphicsPath();
+        var path=new GraphicsPath(FillMode.Winding);
         var chars=StringInfo.GetTextElementEnumerator(line);
         float x=0;
         bool supports=Typefaces.Korean(style.Face);
@@ -122,7 +122,7 @@ partial class Card {
             };
             while(chars.MoveNext()){
                 string c=chars.GetTextElement();
-                string key=!supports&&c[0]>=0x1100?"Gowun Batang":style.Face;
+                string key=(!supports&&c[0]>=0x1100)||(style.Face=="Nanum Pen"&&c=="·")?"Gowun Batang":style.Face;
                 if(last!=key||style.Tracking!=0)flush();
                 run+=c;last=key;
             }
@@ -131,7 +131,7 @@ partial class Card {
         return path;
     }
     static GraphicsPath Compose(string value,Rectangle box,LetterStyle style,bool left,bool wrap){
-        var result=new GraphicsPath();
+        var result=new GraphicsPath(FillMode.Winding);
         var rows=new List<GraphicsPath>();
         try{
             using(var surface=new Bitmap(1,1))
@@ -141,6 +141,11 @@ partial class Card {
                     float width=full.PointCount==0?0:full.GetBounds().Width*style.Size/100;
                     if(!wrap||width<=box.Width){rows.Add(full);continue;}
                     full.Dispose();
+                    if(paragraph.Contains("  ·  ")&&paragraph.StartsWith("신랑 ")){
+                        foreach(string person in paragraph.Split(new[]{"  ·  "},StringSplitOptions.None))
+                            rows.Add(OutlineLine(person,style,measure));
+                        continue;
+                    }
                     int[] starts=StringInfo.ParseCombiningCharacters(paragraph);
                     int count=(int)Math.Ceiling(width/box.Width);
                     // Balance long paragraphs against the available vertical space.

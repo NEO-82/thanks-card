@@ -4,16 +4,27 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Windows.Forms;
 using System.Diagnostics;
+using System.Linq;
 partial class Maker {
     static void Check(bool ok,string what){if(!ok)throw new Exception(what);}
     void CheckUpdates(){
         Check(!details.Visible,"collapsed");
+        var toggle=fields.Controls.OfType<Button>().First(t=>t.Text.StartsWith("글자 설정"));
+        toggle.PerformClick();Application.DoEvents();
+        Check(details.Visible&&details.Parent==fields,"font accordion");
+        search.Text="Allura";
+        faces.SelectedIndex=0;favorite.PerformClick();
+        Check(Editing.Face=="Allura"&&Preferences.Read(prefFile).Favorites.Contains("Allura"),"favorites");
+        search.Text="";part.SelectedIndex=3;group.SelectedIndex=2;faces.SelectedIndex=0;
+        Check(Editing.Face.StartsWith("PC · ")&&card.Styles[0].Face=="Allura","independent font selection");
+        part.SelectedIndex=0;toggle.PerformClick();
         WindowState=FormWindowState.Normal;
         foreach(var target in new[]{new Size(1920,1080),new Size(3840,2160),new Size(900,620)}){
             Size=target;Application.DoEvents();
             Check(!stage.Parent.Bounds.IntersectsWith(fields.Bounds)&&stage.Width>0&&canvas.Height*9==canvas.Width*16,"stage geometry");
         }
         WindowState=FormWindowState.Maximized;Application.DoEvents();
+        year.Text="1a23";Check(year.Text=="123","digits only");
         year.Text="2023";month.Text="2";day.Text="29";Check(card.Date=="","invalid leap");
         year.Text="2024";Check(card.Date=="2024년 2월 29일","valid leap");
         month.Text="13";Check(card.Date=="","month");
@@ -42,11 +53,15 @@ partial class Maker {
                 SelectDesign(i);
                 card.Styles[1].Face="Great Vibes";
                 card.Styles[1].Tracking=3;card.Styles[1].Size=90;
-                card.Styles[3].Face=Typefaces.Installed[0];
+                card.Styles[3].Face=Typefaces.Installed.FirstOrDefault(f=>f=="PC · Arial")??Typefaces.Installed[0];
                 card.Styles[3].Leading=175;
                 var regions=card.Regions();
                 string output=Path.Combine(folder,(show?"long":"hidden")+i+".png");
                 card.Export(output,false,false);
+                using(var preview=new Bitmap(360,640)){
+                    using(var g=Graphics.FromImage(preview))card.Draw(g,360);
+                    preview.Save(output+".preview.png",ImageFormat.Png);
+                }
                 for(int n=0;n<regions.Length;n++){
                     var r=regions[n];if(r.IsEmpty)continue;
                     Check(new Rectangle(0,0,1080,1920).Contains(r)&&!r.IntersectsWith(card.D.Photo)&&card.Inside(n),"outside "+i+" "+n);

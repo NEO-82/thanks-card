@@ -19,8 +19,23 @@ jobs:
         shell: pwsh
         run: |
           $root = "$env:LOCALAPPDATA\Programs\Thanks Card Maker"
+          $old = "$env:TEMP\old-setup.exe"
+          Invoke-WebRequest https://github.com/NEO-82/thanks-card/releases/download/v0.1.0/ThanksCardMaker_v0.1.0_Setup.exe -OutFile $old
+          if ((Get-FileHash $old).Hash -ne 'd4ad47ec376b01b060da4519669a92f006132d17e132be0924707fe8a6d6b0e1') { throw 'Unexpected v0.1.0 hash' }
+          $legacy = Start-Process $old -ArgumentList '/S' -PassThru -Wait
+          if ($legacy.ExitCode -or !(Test-Path "$root\templates.xml")) { throw 'Legacy setup failed' }
+          $state = "$env:LOCALAPPDATA\ThanksCardMaker"
+          New-Item $state -ItemType Directory -Force | Out-Null
+          Set-Content "$state\folder.txt" "$env:TEMP" -NoNewline
+          $sample = "$env:TEMP\기존카드.png"
+          Add-Type -AssemblyName System.Drawing
+          $image = [System.Drawing.Bitmap]::new(1080,1920)
+          $image.Save($sample,[System.Drawing.Imaging.ImageFormat]::Png)
+          $image.Dispose()
+          $hash = (Get-FileHash $sample).Hash
           $p = Start-Process .\GangnamSnap_ThankYouCardMaker_v0.2.0_Setup.exe -ArgumentList '/S' -PassThru -Wait
           if ($p.ExitCode -or !(Test-Path "$root\ThanksCardMaker.exe")) { throw 'Install failed' }
+          if (!(Test-Path "$root\templates.v0.1.backup") -or (Get-Content "$state\folder.txt") -ne $env:TEMP -or (Get-FileHash $sample).Hash -ne $hash) { throw 'Upgrade data check failed' }
           $app = Start-Process "$root\ThanksCardMaker.exe" -PassThru
           Start-Sleep 6
           $app.Refresh()
@@ -30,6 +45,9 @@ jobs:
           $u = Start-Process "$root\Uninstall.exe" -ArgumentList '/S' -PassThru -Wait
           Start-Sleep 4
           if ($u.ExitCode -or (Test-Path "$root\ThanksCardMaker.exe")) { throw 'Uninstall failed' }
+          Expand-Archive .\GangnamSnap_ThankYouCardMaker_v0.2.0_Portable.zip -DestinationPath "$env:TEMP\휴대용"
+          $portable = Start-Process "$env:TEMP\휴대용\ThanksCardMaker.exe" -ArgumentList "--test `"$env:TEMP`"" -PassThru -Wait
+          if ($portable.ExitCode) { throw 'Portable test failed' }
       - uses: actions/upload-artifact@v7
         with:
           name: ThanksCardMaker-v0.2.0
