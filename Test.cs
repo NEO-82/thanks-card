@@ -6,12 +6,63 @@ using System.Windows.Forms;
 using System.Diagnostics;
 partial class Maker {
     static void Check(bool ok,string what){if(!ok)throw new Exception(what);}
+    void CheckUpdates(){
+        Check(!details.Visible,"collapsed");
+        WindowState=FormWindowState.Normal;
+        foreach(var target in new[]{new Size(1920,1080),new Size(3840,2160),new Size(900,620)}){
+            Size=target;Application.DoEvents();
+            Check(!stage.Parent.Bounds.IntersectsWith(fields.Bounds)&&stage.Width>0&&canvas.Height*9==canvas.Width*16,"stage geometry");
+        }
+        WindowState=FormWindowState.Maximized;Application.DoEvents();
+        year.Text="2023";month.Text="2";day.Text="29";Check(card.Date=="","invalid leap");
+        year.Text="2024";Check(card.Date=="2024년 2월 29일","valid leap");
+        month.Text="13";Check(card.Date=="","month");
+        year.Text="20";month.Text="12";Check(card.Date=="","incomplete");
+        year.Text="2026";day.Text="17";
+        string[] expected={"2026년 12월 17일","2026.12.17","2026-12-17","December 17, 2026"};
+        for(int i=0;i<4;i++){format.SelectedIndex=i;Check(card.Date==expected[i],"format "+i);}
+        displayDate.Checked=false;
+        var restored=Preferences.Read(prefFile);
+        Check(!restored.Visible&&restored.Format==3&&card.Date=="","date persistence");
+        displayDate.Checked=true;format.SelectedIndex=0;
+        SelectDesign(0);
+        Editing.Size=79;SaveStyle("테스트");
+        Editing.Size=80;SelectDesign(1);choices.SelectedIndex=0;
+        Check(Editing.Size==79&&card.D==designs[0],"custom selection");
+        prefs=Preferences.Read(prefFile);Check(prefs.Presets[0].Styles[0].Size==79,"custom persisted");
+        prefs.Presets.Clear();RefreshPresets();SelectDesign(0);
+        Check(Editing.Size==designs[0].Head[1],"default restored");
+        Check(Typefaces.Installed.Length>0&&Typefaces.Family("PC · missing")==Typefaces.Family("Gowun Batang"),"PC fallback");
+        groom.Text="Alexander Christopher 긴 이름 테스트";
+        bride.Text="한글 신부 이름 Alexandra Christine";
+        message.Text=String.Concat(System.Linq.Enumerable.Repeat("축복해 주셔서 감사합니다. Thank you for joining us! ",9));
+        foreach(bool show in new[]{true,false}){
+            displayDate.Checked=show;
+            for(int i=0;i<designs.Count;i++){
+                SelectDesign(i);
+                card.Styles[1].Face="Great Vibes";
+                card.Styles[1].Tracking=3;card.Styles[1].Size=90;
+                card.Styles[3].Face=Typefaces.Installed[0];
+                card.Styles[3].Leading=175;
+                var regions=card.Regions();
+                string output=Path.Combine(folder,(show?"long":"hidden")+i+".png");
+                card.Export(output,false,false);
+                for(int n=0;n<regions.Length;n++){
+                    var r=regions[n];if(r.IsEmpty)continue;
+                    Check(new Rectangle(0,0,1080,1920).Contains(r)&&!r.IntersectsWith(card.D.Photo)&&card.Inside(n),"outside "+i+" "+n);
+                    for(int j=0;j<n;j++)if(!regions[j].IsEmpty)Check(!r.IntersectsWith(regions[j]),"collision "+i);
+                }
+            }
+        }
+        displayDate.Checked=true;SelectDesign(0);ClearCard();
+    }
     void Test(string root){
         folder=Path.Combine(Path.GetFullPath(root),"검증-"+Guid.NewGuid());
         Directory.CreateDirectory(folder);
         Console.WriteLine(folder);
         Show();Application.DoEvents();
         Check(designs.Count==10&&canvas.Width>100,"startup");
+        CheckUpdates();
         string a=Path.Combine(folder,"가로.jpeg"),b=Path.Combine(folder,"세로.png");
         foreach(var p in new[]{a,b}){
             using(var img=new Bitmap(p==a?6000:900,p==a?4000:1600)){
@@ -43,7 +94,7 @@ partial class Maker {
             ReplacePhoto(Card.Read(p),p);
             Check(card.Photo.Width==(i==0?4800:900),"size");
             groom.Text=i%2==0?"가나다":"Alexander";bride.Text="테스트";
-            date.Text="2026. 12. 15";
+            year.Text="2026";month.Text="12";day.Text="17";
             if(i>=10)message.Text="감사합니다\r\nThank you";
             SelectDesign(i%10);Application.DoEvents();
             Check(card.Groom==groom.Text&&card.Message==message.Text.Trim(),"inputs");

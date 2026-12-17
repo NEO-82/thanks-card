@@ -19,12 +19,12 @@ jobs:
         shell: pwsh
         run: |
           $root = "$env:LOCALAPPDATA\Programs\Thanks Card Maker"
-          $p = Start-Process .\ThanksCardMaker_v0.1.0_Setup.exe -ArgumentList '/S' -PassThru -Wait
+          $p = Start-Process .\GangnamSnap_ThankYouCardMaker_v0.2.0_Setup.exe -ArgumentList '/S' -PassThru -Wait
           if ($p.ExitCode -or !(Test-Path "$root\ThanksCardMaker.exe")) { throw 'Install failed' }
           $app = Start-Process "$root\ThanksCardMaker.exe" -PassThru
           Start-Sleep 6
           $app.Refresh()
-          if ($app.HasExited -or !$app.Responding -or $app.MainWindowTitle -notlike 'Thanks Card Maker*') { throw 'Launch failed' }
+          if ($app.HasExited -or !$app.Responding -or $app.MainWindowTitle -notlike '강남스냅 Thank You Card Maker*') { throw 'Launch failed' }
           $app.CloseMainWindow()
           if (!$app.WaitForExit(10000)) { throw 'Close failed' }
           $u = Start-Process "$root\Uninstall.exe" -ArgumentList '/S' -PassThru -Wait
@@ -32,11 +32,13 @@ jobs:
           if ($u.ExitCode -or (Test-Path "$root\ThanksCardMaker.exe")) { throw 'Uninstall failed' }
       - uses: actions/upload-artifact@v7
         with:
-          name: ThanksCardMaker-v0.1.0
-          path: ThanksCardMaker_v0.1.0_Setup.exe
+          name: ThanksCardMaker-v0.2.0
+          path: |
+            GangnamSnap_ThankYouCardMaker_v0.2.0_Setup.exe
+            GangnamSnap_ThankYouCardMaker_v0.2.0_Portable.zip
           if-no-files-found: error
   release:
-    if: github.ref == 'refs/tags/v0.1.0'
+    if: github.ref == 'refs/tags/v0.2.0'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -44,11 +46,12 @@ jobs:
     steps:
       - uses: actions/download-artifact@v6
         with:
-          name: ThanksCardMaker-v0.1.0
+          name: ThanksCardMaker-v0.2.0
       - name: Publish tested Windows installer
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          file=ThanksCardMaker_v0.1.0_Setup.exe
-          sha256sum "$file" > SHA256SUMS.txt
-          gh release create v0.1.0 "$file" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --verify-tag --title "Thanks Card Maker v0.1.0" --notes "Windows 10/11 x64용 오프라인 웨딩 감사카드 편집기입니다. 설치 파일은 코드 서명되지 않았습니다. 사용 방법은 README를 참고하세요."
+          file=GangnamSnap_ThankYouCardMaker_v0.2.0_Setup.exe
+          portable=GangnamSnap_ThankYouCardMaker_v0.2.0_Portable.zip
+          sha256sum "$file" "$portable" > SHA256SUMS.txt
+          gh release create v0.2.0 "$file" "$portable" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --verify-tag --title "강남스냅 Thank You Card Maker v0.2.0" --notes "Windows 10/11 x64용 오프라인 웨딩 감사카드 편집기입니다. 설치 파일은 코드 서명되지 않았습니다. 사용 방법은 README를 참고하세요."

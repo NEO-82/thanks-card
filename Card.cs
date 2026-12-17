@@ -9,6 +9,8 @@ using System.Linq;
 using System.Collections.Generic;
 
 class Design {
+    public int[] Bands;
+    public string[] Faces;
     public string Name, Frame, Title, Deco;
     public Color Paper, Ink, Accent;
     public Rectangle Photo;
@@ -18,6 +20,7 @@ class Design {
     public Bitmap Background;
     static int[] Numbers(string s){ return Array.ConvertAll(s.Split(' '),int.Parse); }
     public Design(XmlElement e){
+        Bands=Numbers(e.GetAttribute("bands"));Faces=e.GetAttribute("faces").Split('|');
         Name=e.GetAttribute("name"); Title=e.GetAttribute("title");
         Frame=e.GetAttribute("frame"); Deco=e.GetAttribute("ornament");
         Paper=ColorTranslator.FromHtml("#"+e.GetAttribute("paper"));
@@ -31,26 +34,14 @@ class Design {
         if(e.HasAttribute("background")) Background=new Bitmap(e.GetAttribute("background"));
     }
 }
-class Card {
+partial class Card {
     public const string Default="저희 두 사람의 새로운 시작을\r\n축복해 주셔서 진심으로 감사드립니다.\r\n\r\n보내주신 따뜻한 마음을 잊지 않고\r\n서로 아끼며 행복하게 살아가겠습니다.";
     public string Groom="", Bride="", Date="", Message=Default;
     public Bitmap Photo;
     public Design D;
     public float Zoom=1, X,Y;
-    static PrivateFontCollection fonts=new PrivateFontCollection();
     public static bool Windows=Environment.OSVersion.Platform==PlatformID.Win32NT;
-    static FontFamily serif,sans;
-    public static void Init(){
-        if(Windows){
-            fonts.AddFontFile(Path.GetFullPath("fonts/NanumGothic.ttf"));
-            fonts.AddFontFile(Path.GetFullPath("fonts/NanumMyeongjo.ttf"));
-            var f=fonts.Families;
-            sans=f.First(a=>a.GetName(1033).IndexOf("Gothic",StringComparison.OrdinalIgnoreCase)>=0);
-            serif=f.First(a=>a.Name!=sans.Name);
-        } else {
-            serif=new FontFamily("NanumMyeongjo"); sans=new FontFamily("NanumGothic");
-        }
-    }
+    public static void Init(){Typefaces.Load();}
     public void Reset(){ Zoom=1; X=Y=0; }
     public void Move(float dx,float dy,float factor){
         if(Photo==null)return;
@@ -145,7 +136,7 @@ class Card {
             case "corners":
                 g.DrawLine(pen,68,80,68,223);g.DrawLine(pen,1012,80,1012,223);break;
             case "issue":
-                g.DrawLine(pen,78,270,1002,270);g.DrawLine(pen,78,1558,1002,1558);break;
+                if(!string.IsNullOrEmpty(Date))g.DrawLine(pen,78,270,1002,270);g.DrawLine(pen,78,1558,1002,1558);break;
             case "film":
                 g.FillRectangle(Brushes.Black,r.X-54,r.Y-24,r.Width+108,r.Height+48);
                 using(var hole=new SolidBrush(D.Paper))
@@ -173,66 +164,6 @@ class Card {
             }
         }
     }
-    // Layout is cached per text block. Never measure at thumbnail or screen scale.
-    class Layout {
-        public string Value;
-        public string[] Lines;
-        public Design Design;
-        public int Size;
-    }
-    Dictionary<int,Layout> layouts=new Dictionary<int,Layout>();
-    Layout FitText(string value,int size,int height,FontFamily family,StringFormat fmt){
-        using(var surface=new Bitmap(1,1))
-        using(var measure=Graphics.FromImage(surface)){
-            measure.TextRenderingHint=TextRenderingHint.AntiAlias;
-            var lines=value.Replace("\r","").Split('\n');
-            if(height==345){
-                var wrapped=new List<string>();
-                using(var normal=new Font(family,size,FontStyle.Regular,GraphicsUnit.Pixel)){
-                    foreach(string line in lines){
-                        string row="";
-                        var chars=System.Globalization.StringInfo.GetTextElementEnumerator(line);
-                        while(chars.MoveNext()){
-                            string c=chars.GetTextElement();
-                            if(measure.MeasureString(row+c,normal,2000,fmt).Width>896){
-                                wrapped.Add(row);row="";
-                            }
-                            row+=c;
-                        }
-                        wrapped.Add(row);
-                    }
-                }
-                lines=wrapped.ToArray();
-            }
-            int s=size;
-            for(;s>1;s--){
-                if(lines.Length>1&&s*1.52f*lines.Length>height)continue;
-                using(var font=new Font(family,s,FontStyle.Regular,GraphicsUnit.Pixel))
-                    if(lines.All(l=>measure.MeasureString(l,font,30000,fmt).Width<=896))break;
-            }
-            return new Layout{Value=value,Lines=lines,Size=s,Design=D};
-        }
-    }
-    public void ClearLayouts(){layouts.Clear();}
-    void Text(Graphics g,string value,int y,int size,int height,Color color,bool center=false){
-        if(string.IsNullOrWhiteSpace(value))return;
-        var family=D.Sans?sans:serif;
-        using(var fmt=new StringFormat(StringFormat.GenericTypographic))
-        using(var b=new SolidBrush(color)){
-            fmt.Alignment=D.Left&&!center?StringAlignment.Near:StringAlignment.Center;
-            fmt.LineAlignment=StringAlignment.Center;
-            fmt.FormatFlags|=StringFormatFlags.NoWrap;
-            Layout layout;
-            if(!layouts.TryGetValue(y,out layout)||layout.Design!=D||layout.Value!=value)
-                layouts[y]=layout=FitText(value,size,height,family,fmt);
-            using(var font=new Font(family,layout.Size,FontStyle.Regular,GraphicsUnit.Pixel)){
-                float step=layout.Size*1.52f;
-                for(int i=0;i<layout.Lines.Length;i++)
-                    g.DrawString(layout.Lines[i],font,b,new PointF(D.Left&&!center?92:540,
-                        y+(i-(layout.Lines.Length-1)/2f)*step),fmt);
-            }
-        }
-    }
     public void Draw(Graphics g,int width){
         var initial=g.Save();
         try {
@@ -257,16 +188,13 @@ class Card {
                     using(var pen=new Pen(Color.White,4)){
                         g.DrawEllipse(pen,481,mid-86,77,77);g.DrawEllipse(pen,522,mid-86,77,77);
                     }
-                    Text(g,"사진을 불러오세요",mid+64,39,80,Color.White,true);
+                    Letter(g,5,"사진을 불러오세요",new Rectangle(180,mid+20,720,80),new LetterStyle("NanumGothic",39,Color.White));
                 }
                 g.Restore(state);
                 if(D.Frame=="line"||D.Frame=="arch"||D.Frame=="oval")
                     using(var pen=new Pen(D.Accent,5))g.DrawPath(pen,path);
             }
-            Text(g,D.Title,D.Head[0],D.Head[1],240,D.Accent);
-            Text(g,Message,D.Body[0],D.Body[1],345,D.Ink);
-            Text(g,"신랑 "+Groom+"  ·  신부 "+Bride,D.Sign[0],D.Sign[1],90,D.Ink);
-            Text(g,Date,D.Date,34,60,D.Accent);
+            DrawLetters(g);
         } finally {g.Restore(initial);}
     }
     // LittleCMS built-in sRGB profile, generated with Pillow ImageCms.

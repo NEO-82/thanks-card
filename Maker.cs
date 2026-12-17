@@ -6,7 +6,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-[assembly:System.Reflection.AssemblyVersion("0.1.0.0")]
+[assembly:System.Reflection.AssemblyVersion("0.2.0.0")]
 
 class Canvas:Panel {
     public Canvas(){DoubleBuffered=true;}
@@ -18,7 +18,7 @@ partial class Maker:Form {
     Canvas canvas=new Canvas();
     Panel stage=new Panel();
     FlowLayoutPanel fields=new FlowLayoutPanel();
-    TextBox groom,bride,date,message;
+    TextBox groom,bride,message;
     Label location=new Label(),status=new Label();
     string folder=Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),original;
     string settings=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ThanksCardMaker","folder.txt");
@@ -41,11 +41,14 @@ partial class Maker:Form {
     }
     void Sync(){
         card.Groom=groom.Text.Trim();card.Bride=bride.Text.Trim();
-        card.Date=date.Text.Trim();card.Message=message.Text.Trim();
+        card.Date=DateText();
+        dateNote.Text=displayDate.Checked&&card.Date==""&&year.Text+month.Text+day.Text!=""?"날짜 확인 필요 · 출력에서 제외됩니다":"";
+        card.Message=message.Text.Trim();
         canvas.Invalidate();status.Text="";
     }
-    void SelectDesign(int i){
+    void SelectDesign(int i,Preset preset=null){
         card.ClearLayouts();card.D=designs[i];card.Reset();
+        ApplyPreset(i,preset??prefs.Presets.FirstOrDefault(p=>p.Design==i&&string.IsNullOrEmpty(p.Name)));
         for(int j=0;j<thumbs.Count;j++){
             thumbs[j].BackColor=j==i?green:Color.White;
             thumbs[j].ForeColor=j==i?Color.White:green;
@@ -59,13 +62,16 @@ partial class Maker:Form {
         canvas.SetBounds(Math.Max(0,(stage.Width-w)/2),Math.Max(0,(stage.Height-w*16/9)/2),w,w*16/9);
         canvas.Invalidate();
     }
-    public Maker(){
+    public Maker(string testRoot=null){
+        if(testRoot!=null)settings=Path.Combine(testRoot,Guid.NewGuid().ToString(),"folder.txt");
+        prefFile=Path.Combine(Path.GetDirectoryName(settings),"styles.xml");
+        try{prefs=Preferences.Read(prefFile);}catch{Warn("글자 설정을 읽을 수 없어 기본값으로 시작합니다.");}
         using(var g=CreateGraphics())dpi=g.DpiX/96;
         Font=new Font("Malgun Gothic",10);
         AutoScaleMode=AutoScaleMode.None;
         MinimumSize=new Size(Math.Min(Screen.PrimaryScreen.WorkingArea.Width,U(800)),U(435));
         Size=new Size(U(1230),U(842));WindowState=FormWindowState.Maximized;
-        Text="Thanks Card Maker   ·   v0.1.0";BackColor=Color.White;ForeColor=green;
+        Text="강남스냅 Thank You Card Maker   ·   v0.2.0";BackColor=Color.White;ForeColor=green;
         try{if(File.Exists(settings))folder=File.ReadAllText(settings);}catch{status.Text="저장 위치를 다시 지정해 주세요.";}
         var left=new FlowLayoutPanel{Dock=DockStyle.Left,Width=U(208),AutoScroll=true,WrapContents=false,FlowDirection=FlowDirection.TopDown,Padding=new Padding(U(9))};
         left.Controls.Add(new Label{Text="디자인 선택",Size=new Size(U(165),U(34)),TextAlign=ContentAlignment.MiddleLeft});
@@ -76,16 +82,19 @@ partial class Maker:Form {
             b.Height=U(205);b.TextImageRelation=TextImageRelation.ImageAboveText;
             int w=9*U(10);
             var img=new Bitmap(w,w*16/9);
-            using(var g=Graphics.FromImage(img))new Card{D=d,Groom="이름",Bride="이름"}.Draw(g,w);
+            var sample=new Card{D=d,Groom="이름",Bride="이름"};
+            using(var g=Graphics.FromImage(img))sample.Draw(g,w);
+            sample.ClearLayouts();
             b.Image=img;thumbs.Add(b);left.Controls.Add(b);
         }
-        SelectDesign(0);
+
         fields.Dock=DockStyle.Right;fields.Width=U(310);fields.FlowDirection=FlowDirection.TopDown;
         fields.WrapContents=false;fields.AutoScroll=true;fields.Padding=new Padding(U(12));
         fields.Controls.Add(ActionButton("사진 불러오기  /  변경",Choose,258,true));
         fields.Controls.Add(ActionButton("사진 위치 초기화",()=>{card.Reset();canvas.Invalidate();},258));
-        groom=Input("신랑 이름",48);bride=Input("신부 이름",48);date=Input("예식 날짜  (선택)",32);
+        groom=Input("신랑 이름",48);bride=Input("신부 이름",48);Dates();
         message=Input("감사 문구",500,Card.Default);
+        FontControls();SelectDesign(0);
         fields.Controls.Add(ActionButton("저장 위치 선택",PickFolder,258));
         location.Size=new Size(U(258),U(32));location.AutoEllipsis=true;location.Text=folder;
         fields.Controls.Add(location);
@@ -122,12 +131,13 @@ partial class Maker:Form {
         FormClosing+=(s,e)=>e.Cancel=loading;
         FormClosed+=(s,e)=>{
             if(card.Photo!=null)card.Photo.Dispose();
+            card.ClearLayouts();
             foreach(var b in thumbs)b.Image.Dispose();
             foreach(var d in designs)if(d.Background!=null)d.Background.Dispose();
         };
     }
     void ClearCard(){
-        groom.Clear();bride.Clear();date.Clear();message.Text=Card.Default;
+        groom.Clear();bride.Clear();year.Clear();month.Clear();day.Clear();message.Text=Card.Default;
         if(card.Photo!=null)card.Photo.Dispose();card.Photo=null;original=null;card.ClearLayouts();card.Reset();Sync();
     }
     void Choose(){
@@ -185,7 +195,7 @@ partial class Maker:Form {
             Directory.SetCurrentDirectory(AppDomain.CurrentDomain.BaseDirectory);
             if(Card.Windows)SetProcessDPIAware();
             Application.EnableVisualStyles();Card.Init();
-            using(var app=new Maker()){
+            using(var app=new Maker(args.Length==2&&args[0]=="--test"?args[1]:null)){
                 if(args.Length==2&&args[0]=="--test")app.Test(args[1]);
                 else Application.Run(app);
             }
