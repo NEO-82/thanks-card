@@ -6,7 +6,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-[assembly:System.Reflection.AssemblyVersion("0.2.0.0")]
+[assembly:System.Reflection.AssemblyVersion("0.2.1.0")]
 
 class Canvas:Panel {
     public Canvas(){DoubleBuffered=true;}
@@ -67,11 +67,12 @@ partial class Maker:Form {
         prefFile=Path.Combine(Path.GetDirectoryName(settings),"styles.xml");
         try{prefs=Preferences.Read(prefFile);}catch{Warn("글자 설정을 읽을 수 없어 기본값으로 시작합니다.");}
         using(var g=CreateGraphics())dpi=g.DpiX/96;
+        if(Card.Windows)Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Font=new Font("Malgun Gothic",10);
         AutoScaleMode=AutoScaleMode.None;
         MinimumSize=new Size(Math.Min(Screen.PrimaryScreen.WorkingArea.Width,U(800)),U(435));
         Size=new Size(U(1230),U(842));WindowState=FormWindowState.Maximized;
-        Text="강남스냅 Thank You Card Maker   ·   v0.2.0";BackColor=Color.White;ForeColor=green;
+        Text="강남스냅 Thank You Card Maker   ·   v0.2.1";BackColor=Color.White;ForeColor=green;
         try{if(File.Exists(settings))folder=File.ReadAllText(settings);}catch{status.Text="저장 위치를 다시 지정해 주세요.";}
         var left=new FlowLayoutPanel{Dock=DockStyle.Left,Width=U(208),AutoScroll=true,WrapContents=false,FlowDirection=FlowDirection.TopDown,Padding=new Padding(U(9))};
         left.Controls.Add(new Label{Text="디자인 선택",Size=new Size(U(165),U(34)),TextAlign=ContentAlignment.MiddleLeft});

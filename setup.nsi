@@ -1,8 +1,10 @@
 Unicode True
 RequestExecutionLevel user
 !include "MUI2.nsh"
+!define MUI_ICON "gangnamsnap.ico"
+!define MUI_UNICON "gangnamsnap.ico"
 Name "강남스냅 Thank You Card Maker"
-OutFile "GangnamSnap_ThankYouCardMaker_v0.2.0_Setup.exe"
+OutFile "GangnamSnap_ThankYouCardMaker_v0.2.1_Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Thanks Card Maker"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ThanksCardMaker"
 !define APP "ThanksCardMaker.exe"
@@ -32,7 +34,7 @@ Section "강남스냅 Thank You Card Maker (필수)"
  WriteUninstaller "$INSTDIR\Uninstall.exe"
  CreateShortcut "$SMPROGRAMS\강남스냅 Thank You Card Maker.lnk" "$INSTDIR\${APP}"
  WriteRegStr HKCU "${KEY}" "DisplayName" "강남스냅 Thank You Card Maker"
- WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.2.0"
+ WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.2.1"
  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\${APP}"
  WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd

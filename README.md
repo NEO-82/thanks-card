@@ -1,13 +1,17 @@
-# 강남스냅 Thank You Card Maker v0.2.0
+# 강남스냅 Thank You Card Maker v0.2.1
 
 Windows 10 / 11 x64용 오프라인 웨딩 감사카드 편집기입니다. 고객의 사진과 문구를 서버로 전송하지 않습니다. Windows 기본 .NET Framework 4.x와 GDI+를 사용합니다.
 
+## v0.2.1 변경 사항
+
+- 턱시도 신랑과 웨딩드레스 신부의 강남스냅 캐릭터 아이콘을 추가했습니다. 앱, 설치·제거 파일 및 바로가기에 적용됩니다. 카드 디자인과 기존 편집 기능은 변경하지 않았습니다.
+
 ## 설치 및 업데이트
 
-[GitHub Releases에서 v0.2.0 받기](https://github.com/NEO-82/thanks-card/releases/tag/v0.2.0)
+[GitHub Releases에서 v0.2.1 받기](https://github.com/NEO-82/thanks-card/releases/tag/v0.2.1)
 
-- 설치판은 GangnamSnap_ThankYouCardMaker_v0.2.0_Setup.exe입니다. 이전 앱을 종료하고 같은 Windows 사용자로 설치하면 시작 메뉴에 등록됩니다. 바탕화면 바로가기는 선택 사항입니다.
-- 무설치판은 GangnamSnap_ThankYouCardMaker_v0.2.0_Portable.zip입니다. 폴더 전체를 압축 해제하고 ThanksCardMaker.exe를 실행하세요. fonts 폴더와 templates.xml이 필요합니다.
+- 설치판은 GangnamSnap_ThankYouCardMaker_v0.2.1_Setup.exe입니다. 이전 앱을 종료하고 같은 Windows 사용자로 설치하면 시작 메뉴에 등록됩니다. 바탕화면 바로가기는 선택 사항입니다.
+- 무설치판은 GangnamSnap_ThankYouCardMaker_v0.2.1_Portable.zip입니다. 폴더 전체를 압축 해제하고 ThanksCardMaker.exe를 실행하세요. fonts 폴더와 templates.xml이 필요합니다.
 - 코드 서명이 없습니다. 다운로드 출처와 SHA256SUMS.txt를 확인하세요. PowerShell의 `Get-FileHash 파일경로`로 SHA-256을 비교할 수 있습니다.
 - Windows 설정의 설치된 앱에서 제거합니다. 사용자 디자인 설정과 출력 이미지는 보존됩니다. 작업 파일은 설치 경로 밖에 보관하세요.
 
